@@ -129,6 +129,16 @@ output "final_test_job_id" {
   value = databricks_job.final_test.id
 }
 
+# Terraform makes the app. Its code goes up with `databricks apps deploy` (see README).
+resource "databricks_app" "mot" {
+  name        = "mot-failure-predictor"
+  description = "Check a car's chance of failing its MOT, and compare models"
+}
+
+output "app_url" {
+  value = databricks_app.mot.url
+}
+
 output "job_id" {
   value = databricks_job.pipeline.id
 }

@@ -37,7 +37,7 @@ Contains public sector information licensed under the Open Government Licence v3
 Needs Python 3.12, Java 17, the Databricks CLI and Terraform.
 
 ```sh
-pip install -e ".[dev]" && pytest
+pip install -e ".[dev,model]" && pytest
 python -m build
 # run infra/bootstrap.sql once in the SQL editor, then:
 terraform -chdir=infra init

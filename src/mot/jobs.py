@@ -6,7 +6,7 @@ import time
 from pyspark.sql import DataFrame, SparkSession
 from pyspark.sql import functions as F
 
-from mot import checks, clean, defects, fetch, history, ingest
+from mot import checks, clean, defects, features, fetch, history, ingest
 from mot.sources import RESULT_ROWS
 
 
@@ -74,12 +74,34 @@ def run_history(spark: SparkSession, args: argparse.Namespace) -> None:
     ).orderBy("split").show()
 
 
-STEPS = {"bronze": run_bronze, "silver": run_silver, "history": run_history}
+def run_features(spark: SparkSession, args: argparse.Namespace) -> None:
+    db = args.database
+    yearly = spark.table(f"{db}.gold_yearly_tests")
+    for name, rates in features.rate_tables(yearly).items():
+        _replace_all(rates, f"{db}.gold_{name}")
+    saved = {n: spark.table(f"{db}.gold_{n}") for n in ("model_rate", "make_rate", "area_rate")}
+    rows = features.model_rows(yearly, saved)
+    # Plain Parquet, so the training step can read it without Spark.
+    rows.write.mode("overwrite").partitionBy("split").parquet(f"{args.raw}/model_rows")
+
+
+def run_train(args: argparse.Namespace) -> None:
+    from mot import train  # needs the modelling libraries, which only this step installs
+
+    train.run(f"{args.raw}/model_rows", f"{args.raw}/models")
+
+
+STEPS = {
+    "bronze": run_bronze,
+    "silver": run_silver,
+    "history": run_history,
+    "features": run_features,
+}
 
 
 def parse(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="mot")
-    parser.add_argument("step", choices=["fetch", *STEPS])
+    parser.add_argument("step", choices=["fetch", *STEPS, "train"])
     parser.add_argument("--raw", required=True, help="folder holding the raw files")
     parser.add_argument("--database", default="mot", help="catalog.schema for the tables")
     parser.add_argument("--years", type=int, nargs="+", default=sorted(RESULT_ROWS))
@@ -93,6 +115,8 @@ def main(argv: list[str] | None = None) -> None:
     started = time.monotonic()
     if args.step == "fetch":
         run_fetch(args)
+    elif args.step == "train":
+        run_train(args)
     else:
         STEPS[args.step](SparkSession.builder.getOrCreate(), args)
     print(f"{args.step}: {time.monotonic() - started:.0f} s")

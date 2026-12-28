@@ -5,10 +5,12 @@ locals {
 
   # Each step waits for the one before it.
   steps = {
-    fetch   = null
-    bronze  = "fetch"
-    silver  = "bronze"
-    history = "silver"
+    fetch    = null
+    bronze   = "fetch"
+    silver   = "bronze"
+    history  = "silver"
+    features = "history"
+    train    = "features"
   }
 }
 
@@ -51,11 +53,24 @@ resource "databricks_job" "pipeline" {
     }
   }
 
+  environment {
+    environment_key = "model"
+    spec {
+      environment_version = "5"
+      dependencies = [
+        databricks_file.wheel.path,
+        "xgboost==3.1.1",
+        "lightgbm==4.7.0",
+        "scikit-learn==1.6.1",
+      ]
+    }
+  }
+
   dynamic "task" {
     for_each = local.steps
     content {
       task_key        = task.key
-      environment_key = "mot"
+      environment_key = task.key == "train" ? "model" : "mot"
       max_retries     = 0
       # Without this, serverless retries a failed step anyway and spends compute.
       disable_auto_optimization = true

@@ -73,7 +73,7 @@ def show_reasons(reasons: list[tuple[str, float]]) -> None:
     base = alt.Chart(shown).encode(
         y=alt.Y("Reason:N", sort=None, title=None, axis=alt.Axis(labelLimit=240)),
         x=alt.X(
-            "Points:Q", title="Percentage points added or taken away", scale=alt.Scale(padding=30)
+            "Points:Q", title="Percentage points up or down", scale=alt.Scale(padding=30)
         ),
     )
     bars = base.mark_bar(size=16).encode(

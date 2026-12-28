@@ -1,0 +1,29 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "mot-failure-predictor"
+version = "0.1.0"
+description = "Predicts whether a car will fail its next MOT from its age, mileage and own test history."
+requires-python = ">=3.12"
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pyspark==4.0.1", "delta-spark==4.0.1", "pytest", "ruff"]
+
+[project.scripts]
+mot = "mot.jobs:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/mot"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]

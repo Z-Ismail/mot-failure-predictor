@@ -1,0 +1,13 @@
+__pycache__/
+*.egg-info/
+dist/
+.venv/
+.pytest_cache/
+.ruff_cache/
+data/
+.terraform/
+*.tfstate*
+*.tfvars
+spark-warehouse/
+metastore_db/
+derby.log

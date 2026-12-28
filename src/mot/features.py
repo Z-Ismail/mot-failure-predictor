@@ -23,6 +23,17 @@ MAX_AGE_BAND = 25
 PRIOR = 50
 
 
+# Stands for "not known", such as the last mileage of a car with no earlier test. A real number
+# instead of a gap lets XGBoost store one byte per value, which is what makes every row fit.
+UNKNOWN = -1.0
+RATES = ("model_rate", "make_rate", "area_rate")
+
+
+def filled(name: str) -> float:
+    """What a gap becomes: average for a group rate, otherwise unknown."""
+    return 0.0 if name in RATES else UNKNOWN
+
+
 def _with_age(rows: DataFrame) -> DataFrame:
     years = F.col("age_days") / 365.25
     band = F.least(F.floor(years), F.lit(MAX_AGE_BAND)).cast("int")
@@ -71,5 +82,8 @@ def model_rows(yearly: DataFrame, rates: dict[str, DataFrame]) -> DataFrame:
         "model",
         "age_band",
         F.col("failed").cast("int"),
-        *[F.col(c).cast("float").alias(c) for c in FEATURES],
+        *[
+            F.coalesce(F.col(c).cast("float"), F.lit(filled(c)).cast("float")).alias(c)
+            for c in FEATURES
+        ],
     )

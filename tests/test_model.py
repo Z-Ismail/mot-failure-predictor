@@ -1,6 +1,7 @@
 from datetime import date
 
 import numpy as np
+from pyspark.sql import functions as F
 
 from mot import features, metrics, train
 from mot.features import FEATURES
@@ -59,7 +60,10 @@ def test_training_never_opens_the_final_months(tmp_path, monkeypatch):
     (tmp_path / "rows" / "split=final" / "part.parquet").write_text("opening this would fail")
 
     monkeypatch.setattr(train, "ROUNDS", 5)
-    results = train.run(str(tmp_path / "rows"), str(tmp_path / "out"))
+    out = str(tmp_path / "out")
+    for name in train.MODELS:
+        train.fit(name, str(tmp_path / "rows"), out)
+    results = train.compare(out)
     assert results["chosen"] in ("xgboost", "lightgbm")
     assert (tmp_path / "out" / "xgboost.json").exists()
 
@@ -87,3 +91,26 @@ def test_model_rows_have_every_feature(spark):
     assert got[0].month == 5 and got[0].fuel_code == 0
     assert round(got[0].miles_per_year) == 5001
     assert None not in [got[0][f] for f in FEATURES]
+
+
+def test_gaps_become_unknown_but_an_unseen_model_is_average(spark):
+    base = {
+        "test_id": 1,
+        "vehicle_id": 2,
+        "split": "train",
+        "make": "RARE",
+        "model": "ONE",
+        "postcode_area": "LS",
+        "age_days": 3652,
+        "miles": 50_000,
+        "engine_cc": 1200,
+        "test_date": date(2024, 5, 1),
+        "failed": 1,
+        "fuel_type": "PE",
+        **{name: 1.0 for name in features.HISTORY},
+    }
+    past = {**base, "split": "history_only", "make": "FORD", "model": "KA"}
+    df = spark.createDataFrame([base, past])
+    row = df.where("split = 'train'").withColumn("miles_since_last", F.lit(None).cast("float"))
+    got = features.model_rows(row, features.rate_tables(df)).first()
+    assert (got.miles_since_last, got.model_rate, got.make_rate) == (-1.0, 0.0, 0.0)

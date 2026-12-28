@@ -88,9 +88,14 @@ def run_features(spark: SparkSession, args: argparse.Namespace) -> None:
 def run_train(args: argparse.Namespace) -> None:
     from mot import train  # needs the modelling libraries, which only this step installs
 
-    train.run(f"{args.raw}/model_rows", f"{args.raw}/models")
+    models = f"{args.raw}/models"
+    if args.step == "compare":
+        train.compare(models)
+    else:
+        train.fit(args.step.removeprefix("train-"), f"{args.raw}/model_rows", models)
 
 
+MODEL_STEPS = ("train-xgboost", "train-lightgbm", "train-without_history", "compare")
 STEPS = {
     "bronze": run_bronze,
     "silver": run_silver,
@@ -101,7 +106,7 @@ STEPS = {
 
 def parse(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="mot")
-    parser.add_argument("step", choices=["fetch", *STEPS, "train"])
+    parser.add_argument("step", choices=["fetch", *STEPS, *MODEL_STEPS])
     parser.add_argument("--raw", required=True, help="folder holding the raw files")
     parser.add_argument("--database", default="mot", help="catalog.schema for the tables")
     parser.add_argument("--years", type=int, nargs="+", default=sorted(RESULT_ROWS))
@@ -115,7 +120,7 @@ def main(argv: list[str] | None = None) -> None:
     started = time.monotonic()
     if args.step == "fetch":
         run_fetch(args)
-    elif args.step == "train":
+    elif args.step in MODEL_STEPS:
         run_train(args)
     else:
         STEPS[args.step](SparkSession.builder.getOrCreate(), args)

@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "mot-failure-predictor"
-version = "0.2.0"
+version = "0.2.1"
 description = "Predicts whether a car will fail its next MOT from its age, mileage and own test history."
 requires-python = ">=3.12"
 dependencies = ["inflate64==1.1.1"]

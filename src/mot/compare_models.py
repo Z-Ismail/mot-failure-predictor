@@ -7,11 +7,13 @@ from pyspark.sql import Column, DataFrame
 from pyspark.sql import functions as F
 
 from mot.defects import AREAS
+from mot.features import FAULT_RATES
 
 AGES = [(3, 5), (6, 8), (9, 11), (12, 14), (15, 19)]
 MILES = [(0, 30), (30, 60), (60, 90), (90, 120), (120, 200)]  # thousands
 # With 500 tests, chance alone moves a fail rate by about 4 points either way.
 LEAST_TESTS = 500
+RECENT = "split NOT IN ('history_only', 'rates')"
 
 
 def _band(value: Column, bands: list[tuple[int, int]], last_included: bool) -> Column:
@@ -24,7 +26,7 @@ def _band(value: Column, bands: list[tuple[int, int]], last_included: bool) -> C
 
 def compare(yearly: DataFrame, defects: DataFrame) -> DataFrame:
     """One row per model, age band and mileage band. Uses the 2024 and 2025 tests."""
-    recent = yearly.where("split <> 'history_only'").where("model <> 'UNCLASSIFIED'")
+    recent = yearly.where(RECENT).where("model <> 'UNCLASSIFIED'")
     banded = (
         recent.withColumn("age", _band(F.col("age_days") / 365.25, AGES, True))
         .withColumn("mileage", _band(F.col("miles") / 1000, MILES, False))
@@ -51,7 +53,7 @@ def compare(yearly: DataFrame, defects: DataFrame) -> DataFrame:
 
 def average(yearly: DataFrame) -> DataFrame:
     """The same bands for all cars together, as the line to compare against."""
-    recent = yearly.where("split <> 'history_only'")
+    recent = yearly.where(RECENT)
     return (
         recent.withColumn("age", _band(F.col("age_days") / 365.25, AGES, True))
         .withColumn("mileage", _band(F.col("miles") / 1000, MILES, False))
@@ -78,7 +80,10 @@ def export(rows: DataFrame, overall: DataFrame, rates: dict[str, DataFrame], out
     # Garages have typed thousands of odd makes. The app only offers the ones compared above.
     make_rate = rates["make_rate"].join(known.select("make").distinct(), "make")
     lookups = {
-        "model_rate": [list(r) for r in model_rate.orderBy("make", "model").collect()],
+        "model_rate": [
+            [r.make, r.model, *[round(r[n], 5) for n in ("model_rate", *FAULT_RATES)]]
+            for r in model_rate.orderBy("make", "model").collect()
+        ],
         "make_rate": [list(r) for r in make_rate.orderBy("make").collect()],
         "area_rate": [list(r) for r in rates["area_rate"].orderBy("postcode_area").collect()],
     }

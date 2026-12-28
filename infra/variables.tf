@@ -18,11 +18,11 @@ variable "schema" {
 variable "years" {
   description = "Years of MOT files to load."
   type        = list(number)
-  default     = [2022, 2023, 2024, 2025]
+  default     = [2019, 2020, 2021, 2022, 2023, 2024, 2025]
 }
 
 variable "wheel" {
   description = "Path to the built wheel."
   type        = string
-  default     = "../dist/mot_failure_predictor-0.4.1-py3-none-any.whl"
+  default     = "../dist/mot_failure_predictor-0.5.0-py3-none-any.whl"
 }

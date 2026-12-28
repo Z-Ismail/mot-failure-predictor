@@ -11,7 +11,7 @@ from typing import BinaryIO
 
 from inflate64 import Inflater
 
-from mot.sources import BASE_URL, ITEM_FILES, LOOKUP_FILES, RESULT_FILES
+from mot.sources import BASE_URL, ITEM_FILES, LOOKUP_FILES, RESULT_FILES, url_for
 
 
 def _download(url: str, target: Path) -> None:
@@ -79,7 +79,7 @@ def fetch_year(root: str, kind: str, year: int, scratch: str | None = None) -> l
     folder.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=scratch) as tmp:
         archive = Path(tmp) / "download.zip"
-        _download(f"{BASE_URL}/{files[year]}", archive)
+        _download(url_for(files[year], year), archive)
         names = _unpack(archive, folder)
     # Written last, so a stopped download is started again rather than half used.
     done.write_text("\n".join(names))

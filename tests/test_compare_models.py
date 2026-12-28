@@ -2,6 +2,7 @@ import json
 
 from mot import compare_models
 from mot.defects import AREAS
+from mot.features import FAULT_RATES
 
 
 def test_models_are_compared_within_a_band_and_rare_ones_left_out(spark, tmp_path, monkeypatch):
@@ -33,7 +34,9 @@ def test_models_are_compared_within_a_band_and_rare_ones_left_out(spark, tmp_pat
 
     rates = {
         "model_rate": spark.createDataFrame(
-            [("FORD", "KA", 0.1), ("X", "Y", 0.2)], "make STRING, model STRING, model_rate DOUBLE"
+            [("FORD", "KA", 0.1, *[0.01] * 8), ("X", "Y", 0.2, *[0.02] * 8)],
+            "make STRING, model STRING, model_rate DOUBLE, "
+            + ", ".join(f"{n} DOUBLE" for n in FAULT_RATES),
         ),
         "make_rate": spark.createDataFrame(
             [("FORD", 0.1), ("FROD", 0.3)], "make STRING, make_rate DOUBLE"
@@ -44,5 +47,5 @@ def test_models_are_compared_within_a_band_and_rare_ones_left_out(spark, tmp_pat
     saved = json.loads((tmp_path / "models.json").read_text())
     assert len(saved["rows"]) == 2 and len(saved["average"]) == 2
     lookups = json.loads((tmp_path / "rates.json").read_text())
-    assert lookups["model_rate"] == [["FORD", "KA", 0.1]]
+    assert lookups["model_rate"] == [["FORD", "KA", 0.1, *[0.01] * 8]]
     assert lookups["make_rate"] == [["FORD", 0.1]]

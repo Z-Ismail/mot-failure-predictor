@@ -4,13 +4,13 @@ build-backend = "hatchling.build"
 
 [project]
 name = "mot-failure-predictor"
-version = "0.4.1"
+version = "0.5.0"
 description = "Predicts whether a car will fail its next MOT from its age, mileage and own test history."
 requires-python = ">=3.12"
 dependencies = ["inflate64==1.1.1"]
 
 [project.optional-dependencies]
-model = ["xgboost==3.1.1", "lightgbm==4.7.0", "scikit-learn==1.6.1", "pyarrow"]
+model = ["xgboost==3.1.1", "scikit-learn==1.6.1", "pyarrow"]
 dev = ["pyspark==4.0.1", "delta-spark==4.0.1", "pytest", "ruff"]
 
 [project.scripts]

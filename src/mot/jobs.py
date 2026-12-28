@@ -9,6 +9,11 @@ from pyspark.sql import functions as F
 from mot import checks, clean, compare_models, defects, features, fetch, history, ingest
 from mot.sources import RESULT_ROWS
 
+RATE_TABLES = ("model_rate", "make_rate", "area_rate")
+# The first version's rows and models stay as they were, so the two can be compared.
+FIRST_ROWS, FIRST_MODELS = "model_rows", "models"
+ROWS, MODELS = "model_rows_2", "models_2"
+
 
 def _replace_year(df: DataFrame, table: str, year: int) -> None:
     """Swaps one year in a single commit, so a rerun can't leave duplicates."""
@@ -79,10 +84,10 @@ def run_features(spark: SparkSession, args: argparse.Namespace) -> None:
     yearly = spark.table(f"{db}.gold_yearly_tests")
     for name, rates in features.rate_tables(yearly).items():
         _replace_all(rates, f"{db}.gold_{name}")
-    saved = {n: spark.table(f"{db}.gold_{n}") for n in ("model_rate", "make_rate", "area_rate")}
+    saved = {n: spark.table(f"{db}.gold_{n}") for n in RATE_TABLES}
     rows = features.model_rows(yearly, saved)
     # Plain Parquet, so the training step can read it without Spark.
-    rows.write.mode("overwrite").partitionBy("split").parquet(f"{args.raw}/model_rows")
+    rows.write.mode("overwrite").partitionBy("split").parquet(f"{args.raw}/{ROWS}")
 
 
 def run_app_data(spark: SparkSession, args: argparse.Namespace) -> None:
@@ -91,28 +96,29 @@ def run_app_data(spark: SparkSession, args: argparse.Namespace) -> None:
     rows = compare_models.compare(yearly, spark.table(f"{db}.silver_defects"))
     _replace_all(rows, f"{db}.gold_model_comparison")
     saved = spark.table(f"{db}.gold_model_comparison")
-    rates = {n: spark.table(f"{db}.gold_{n}") for n in features.RATES}
+    rates = {n: spark.table(f"{db}.gold_{n}") for n in RATE_TABLES}
     compare_models.export(saved, compare_models.average(yearly), rates, f"{args.raw}/app")
     print(f"{saved.select('make', 'model').distinct().count():,} models, {saved.count():,} rows")
 
 
-def run_final(args: argparse.Namespace) -> None:
-    from mot import final
+def run_evaluate(args: argparse.Namespace) -> None:
+    from mot import evaluate
 
-    final.run(f"{args.raw}/model_rows", f"{args.raw}/models")
+    folders = (ROWS, MODELS, FIRST_ROWS, FIRST_MODELS)
+    evaluate.run(*[f"{args.raw}/{folder}" for folder in folders])
 
 
 def run_train(args: argparse.Namespace) -> None:
     from mot import train  # needs the modelling libraries, which only this step installs
 
-    models = f"{args.raw}/models"
-    if args.step == "compare":
-        train.compare(models)
+    rows, models = f"{args.raw}/{ROWS}", f"{args.raw}/{MODELS}"
+    if args.step == "train-faults":
+        train.fit_faults(rows, models)
     else:
-        train.fit(args.step.removeprefix("train-"), f"{args.raw}/model_rows", models)
+        train.fit(args.step.removeprefix("train-"), rows, models)
 
 
-MODEL_STEPS = ("train-xgboost", "train-lightgbm", "train-without_history", "compare")
+MODEL_STEPS = ("train-xgboost", "train-without_history", "train-faults")
 STEPS = {
     "bronze": run_bronze,
     "silver": run_silver,
@@ -124,7 +130,7 @@ STEPS = {
 
 def parse(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="mot")
-    parser.add_argument("step", choices=["fetch", *STEPS, *MODEL_STEPS, "final"])
+    parser.add_argument("step", choices=["fetch", *STEPS, *MODEL_STEPS, "evaluate"])
     parser.add_argument("--raw", required=True, help="folder holding the raw files")
     parser.add_argument("--database", default="mot", help="catalog.schema for the tables")
     parser.add_argument("--years", type=int, nargs="+", default=sorted(RESULT_ROWS))
@@ -140,8 +146,8 @@ def main(argv: list[str] | None = None) -> None:
         run_fetch(args)
     elif args.step in MODEL_STEPS:
         run_train(args)
-    elif args.step == "final":
-        run_final(args)
+    elif args.step == "evaluate":
+        run_evaluate(args)
     else:
         STEPS[args.step](SparkSession.builder.getOrCreate(), args)
     print(f"{args.step}: {time.monotonic() - started:.0f} s")

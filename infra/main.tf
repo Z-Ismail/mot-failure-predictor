@@ -11,10 +11,9 @@ locals {
     history               = "silver"
     features              = "history"
     train-xgboost         = "features"
-    train-lightgbm        = "train-xgboost"
-    train-without_history = "train-lightgbm"
-    compare               = "train-without_history"
-    app_data              = "compare"
+    train-faults          = "train-xgboost"
+    train-without_history = "train-faults"
+    app_data              = "train-without_history"
   }
 }
 
@@ -57,7 +56,6 @@ resource "databricks_job" "pipeline" {
       dependencies = [
         databricks_file.wheel.path,
         "xgboost==3.1.1",
-        "lightgbm==4.7.0",
         "scikit-learn==1.6.1",
       ]
     }
@@ -75,7 +73,7 @@ resource "databricks_job" "pipeline" {
     for_each = local.steps
     content {
       task_key        = task.key
-      environment_key = (startswith(task.key, "train-") || task.key == "compare") ? "model" : "mot"
+      environment_key = startswith(task.key, "train-") ? "model" : "mot"
       max_retries     = 0
       # Without this, serverless retries a failed step anyway and spends compute.
       disable_auto_optimization = true
@@ -101,7 +99,7 @@ resource "databricks_job" "pipeline" {
 
 # Kept out of the pipeline, because it is meant to run once.
 resource "databricks_job" "final_test" {
-  name                = "mot-final-test"
+  name                = "mot-check-new-version"
   max_concurrent_runs = 1
 
   environment {
@@ -113,7 +111,7 @@ resource "databricks_job" "final_test" {
   }
 
   task {
-    task_key                  = "final"
+    task_key                  = "evaluate"
     environment_key           = "model"
     max_retries               = 0
     disable_auto_optimization = true
@@ -121,7 +119,7 @@ resource "databricks_job" "final_test" {
     python_wheel_task {
       package_name = "mot-failure-predictor"
       entry_point  = "mot"
-      parameters   = ["final", "--raw", local.raw, "--database", local.database]
+      parameters   = ["evaluate", "--raw", local.raw, "--database", local.database]
     }
   }
 }

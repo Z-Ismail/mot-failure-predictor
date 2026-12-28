@@ -31,6 +31,25 @@ def test_new_files_escape_quote_marks_with_a_backslash(spark, tmp_path):
     assert got[1].make == "IVECO ,MOTORHOME"
 
 
+def test_files_from_2021_double_their_inner_quote_marks(spark, tmp_path):
+    names = ",".join(f'"{n}"' for n in HEAD.split(","))
+    row = '1,10,"2021-01-01","4","NT","P","146500","LU","LAND ROVER","SERIES 3 88""","BLUE","DI",'
+    (tmp_path / "a.csv").write_text(f'{names}\n{row}"1686","1979-09-29"\n')
+    got = ingest.read_results(spark, str(tmp_path), 2021).first()
+    assert (got.model, got.colour, got.first_use_date) == ('SERIES 3 88"', "BLUE", "1979-09-29")
+
+
+def test_files_from_2019_mix_blank_and_stray_marks(spark, tmp_path):
+    rows = [
+        r"1,10,2019-01-01,4,NT,P,47108,LL,NISSAN,SUNNY GTI\R,WHITE,PE,1998,1992-07-29",
+        r'2,11,2019-01-01,4,NT,F,,LL,LAND ROVER,"88\"",GREEN,DI,"",1969-07-29',
+    ]
+    (tmp_path / "a.csv").write_text(HEAD + "\n" + "\n".join(rows) + "\n")
+    got = ingest.read_results(spark, str(tmp_path), 2019).orderBy("test_id").collect()
+    assert [r.model for r in got] == ["SUNNY GTI\\R", '88"']
+    assert got[1].first_use_date == "1969-07-29"
+
+
 @pytest.mark.parametrize(
     ("year", "text"),
     [

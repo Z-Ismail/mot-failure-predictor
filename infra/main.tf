@@ -12,8 +12,13 @@ locals {
   }
 }
 
+resource "databricks_catalog" "mot" {
+  name    = var.catalog
+  comment = "MOT Failure Predictor"
+}
+
 resource "databricks_schema" "mot" {
-  catalog_name = var.catalog
+  catalog_name = databricks_catalog.mot.name
   name         = var.schema
   comment      = "MOT Failure Predictor"
 }

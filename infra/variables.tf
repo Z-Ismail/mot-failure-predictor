@@ -4,15 +4,15 @@ variable "profile" {
 }
 
 variable "catalog" {
-  description = "Existing catalog that holds the project's schema."
+  description = "Catalog created for this project. Nothing outside it is managed."
   type        = string
-  default     = "workspace"
+  default     = "mot_dev"
 }
 
 variable "schema" {
-  description = "Schema created for this project. Nothing outside it is managed."
+  description = "Schema that holds the tables and files."
   type        = string
-  default     = "mot"
+  default     = "core"
 }
 
 variable "years" {

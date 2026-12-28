@@ -1,10 +1,15 @@
 """Downloads the published files and unpacks them, one folder per year."""
 
 import shutil
+import struct
 import tempfile
 import urllib.request
 import zipfile
+import zlib
 from pathlib import Path
+from typing import BinaryIO
+
+from inflate64 import Inflater
 
 from mot.sources import BASE_URL, ITEM_FILES, LOOKUP_FILES, RESULT_FILES
 
@@ -17,21 +22,52 @@ def _download(url: str, target: Path) -> None:
         raise OSError(f"{url}: got {target.stat().st_size} of {expected} bytes")
 
 
+DEFLATE64 = 9  # used by some of the older archives; the standard library can't read it
+CHUNK = 16 * 1024 * 1024
+
+
+def _is_data(name: str) -> bool:
+    return name.lower().endswith(".csv") and not name.startswith("__MACOSX")
+
+
 def _unpack(archive: Path, folder: Path) -> list[str]:
     """Copies the CSV members out by base name, so a member's own path is never used."""
     names = []
     with zipfile.ZipFile(archive) as z:
-        members = [
-            m
-            for m in z.infolist()
-            if m.filename.lower().endswith(".csv") and not m.filename.startswith("__MACOSX")
-        ]
-        for member in members:
+        for member in z.infolist():
+            if not _is_data(member.filename):
+                continue
             name = Path(member.filename).name
-            with z.open(member) as src, (folder / name).open("wb") as out:
-                shutil.copyfileobj(src, out, 16 * 1024 * 1024)
+            with (folder / name).open("wb") as out:
+                if member.compress_type == DEFLATE64:
+                    _inflate64(archive, member, out)
+                else:
+                    with z.open(member) as src:
+                        shutil.copyfileobj(src, out, CHUNK)
             names.append(name)
-    return names
+    return sorted(names)
+
+
+def _inflate64(archive: Path, member: zipfile.ZipInfo, out: BinaryIO) -> None:
+    """Unpacks one Deflate64 member, then checks its size and checksum as zipfile would."""
+    with archive.open("rb") as f:
+        f.seek(member.header_offset)
+        header = f.read(30)
+        # The name and extra field can differ in length from those in the zip's index.
+        name_length, extra_length = struct.unpack("<HH", header[26:30])
+        f.seek(name_length + extra_length, 1)
+        inflater, left, size, checksum = Inflater(), member.compress_size, 0, 0
+        while left:
+            packed = f.read(min(left, 1024 * 1024))
+            if not packed:
+                raise OSError(f"{member.filename}: archive ends early")
+            left -= len(packed)
+            data = inflater.inflate(packed)
+            size += len(data)
+            checksum = zlib.crc32(data, checksum)
+            out.write(data)
+    if size != member.file_size or checksum != member.CRC:
+        raise OSError(f"{member.filename}: unpacked data doesn't match the archive")
 
 
 def fetch_year(root: str, kind: str, year: int, scratch: str | None = None) -> list[str]:

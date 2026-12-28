@@ -57,6 +57,8 @@ resource "databricks_job" "pipeline" {
       task_key        = task.key
       environment_key = "mot"
       max_retries     = 0
+      # Without this, serverless retries a failed step anyway and spends compute.
+      disable_auto_optimization = true
 
       dynamic "depends_on" {
         for_each = task.value == null ? [] : [task.value]

@@ -28,6 +28,8 @@ Contains public sector information licensed under the Open Government Licence v3
   car's yearly test.
 - **Two file layouts.** Files up to 2023 use pipes with no quoting. Later ones use commas and write
   an inner quote mark as `\"`. Reading them with the usual settings loses rows.
+- **Two zip formats.** The 2022 and 2023 test files use Deflate64, which Python can't open by itself,
+  so `fetch` unpacks those with `inflate64` and checks the result against the archive.
 - **One vehicle number is dropped.** It holds over 1,400 tests, so it can't be one car.
 
 ## Run it

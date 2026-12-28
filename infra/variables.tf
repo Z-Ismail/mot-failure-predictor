@@ -24,5 +24,5 @@ variable "years" {
 variable "wheel" {
   description = "Path to the built wheel."
   type        = string
-  default     = "../dist/mot_failure_predictor-0.3.0-py3-none-any.whl"
+  default     = "../dist/mot_failure_predictor-0.4.0-py3-none-any.whl"
 }

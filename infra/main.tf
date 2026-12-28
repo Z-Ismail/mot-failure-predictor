@@ -14,6 +14,7 @@ locals {
     train-lightgbm        = "train-xgboost"
     train-without_history = "train-lightgbm"
     compare               = "train-without_history"
+    app_data              = "compare"
   }
 }
 

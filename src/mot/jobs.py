@@ -6,7 +6,7 @@ import time
 from pyspark.sql import DataFrame, SparkSession
 from pyspark.sql import functions as F
 
-from mot import checks, clean, defects, features, fetch, history, ingest
+from mot import checks, clean, compare_models, defects, features, fetch, history, ingest
 from mot.sources import RESULT_ROWS
 
 
@@ -85,6 +85,17 @@ def run_features(spark: SparkSession, args: argparse.Namespace) -> None:
     rows.write.mode("overwrite").partitionBy("split").parquet(f"{args.raw}/model_rows")
 
 
+def run_app_data(spark: SparkSession, args: argparse.Namespace) -> None:
+    db = args.database
+    yearly = spark.table(f"{db}.gold_yearly_tests")
+    rows = compare_models.compare(yearly, spark.table(f"{db}.silver_defects"))
+    _replace_all(rows, f"{db}.gold_model_comparison")
+    saved = spark.table(f"{db}.gold_model_comparison")
+    rates = {n: spark.table(f"{db}.gold_{n}") for n in features.RATES}
+    compare_models.export(saved, compare_models.average(yearly), rates, f"{args.raw}/app")
+    print(f"{saved.select('make', 'model').distinct().count():,} models, {saved.count():,} rows")
+
+
 def run_final(args: argparse.Namespace) -> None:
     from mot import final
 
@@ -107,6 +118,7 @@ STEPS = {
     "silver": run_silver,
     "history": run_history,
     "features": run_features,
+    "app_data": run_app_data,
 }
 
 

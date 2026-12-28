@@ -85,6 +85,12 @@ def run_features(spark: SparkSession, args: argparse.Namespace) -> None:
     rows.write.mode("overwrite").partitionBy("split").parquet(f"{args.raw}/model_rows")
 
 
+def run_final(args: argparse.Namespace) -> None:
+    from mot import final
+
+    final.run(f"{args.raw}/model_rows", f"{args.raw}/models")
+
+
 def run_train(args: argparse.Namespace) -> None:
     from mot import train  # needs the modelling libraries, which only this step installs
 
@@ -106,7 +112,7 @@ STEPS = {
 
 def parse(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="mot")
-    parser.add_argument("step", choices=["fetch", *STEPS, *MODEL_STEPS])
+    parser.add_argument("step", choices=["fetch", *STEPS, *MODEL_STEPS, "final"])
     parser.add_argument("--raw", required=True, help="folder holding the raw files")
     parser.add_argument("--database", default="mot", help="catalog.schema for the tables")
     parser.add_argument("--years", type=int, nargs="+", default=sorted(RESULT_ROWS))
@@ -122,6 +128,8 @@ def main(argv: list[str] | None = None) -> None:
         run_fetch(args)
     elif args.step in MODEL_STEPS:
         run_train(args)
+    elif args.step == "final":
+        run_final(args)
     else:
         STEPS[args.step](SparkSession.builder.getOrCreate(), args)
     print(f"{args.step}: {time.monotonic() - started:.0f} s")

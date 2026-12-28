@@ -97,6 +97,37 @@ resource "databricks_job" "pipeline" {
   }
 }
 
+# Kept out of the pipeline, because it is meant to run once.
+resource "databricks_job" "final_test" {
+  name                = "mot-final-test"
+  max_concurrent_runs = 1
+
+  environment {
+    environment_key = "model"
+    spec {
+      environment_version = "5"
+      dependencies        = [databricks_file.wheel.path, "xgboost==3.1.1", "scikit-learn==1.6.1"]
+    }
+  }
+
+  task {
+    task_key                  = "final"
+    environment_key           = "model"
+    max_retries               = 0
+    disable_auto_optimization = true
+
+    python_wheel_task {
+      package_name = "mot-failure-predictor"
+      entry_point  = "mot"
+      parameters   = ["final", "--raw", local.raw, "--database", local.database]
+    }
+  }
+}
+
+output "final_test_job_id" {
+  value = databricks_job.final_test.id
+}
+
 output "job_id" {
   value = databricks_job.pipeline.id
 }

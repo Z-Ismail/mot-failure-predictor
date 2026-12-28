@@ -1,92 +1,92 @@
 # MOT Failure Predictor
 
-Batch pipeline and gradient-boosted models that score UK cars for MOT failure, built on 287.5 million
-test records with PySpark, Delta Lake and XGBoost on Databricks. Returns a calibrated failure
-probability, the likeliest failure areas and the feature contributions behind each score.
+Machine learning model trained on 32.6 million MOT tests, built with PySpark and XGBoost on
+Databricks. Predicts which cars are likely to fail, and shows why.
+
+Two cars of the same make, model and age can have very different chances of passing. Averages miss
+that, so this model adds each car's own MOT history. There are two hard parts: linking hundreds of
+millions of tests car by car, and making sure the model only sees what was known before each test.
 
 ## Results
 
-Version 1, on a temporal holdout of 15.8 million tests from July to December 2025. The holdout was
-scored once, after feature, model and hyperparameter choices were frozen.
+Version 1, scored once on 15.8 million tests from July to December 2025 that it had never seen:
 
-| | ROC AUC | Log loss | Precision at top 10% | Lift at top 10% |
-| --- | --- | --- | --- | --- |
-| XGBoost, all features | 0.723 | 0.528 | 59.5% | 2.13x |
-| XGBoost, no vehicle history | 0.703 | 0.540 | 53.9% | 1.93x |
-| Smoothed make, model and age rate | 0.676 | 0.553 | 47.8% | 1.71x |
+| Model | Riskiest tenth that failed | ROC AUC | Log loss |
+| --- | --- | --- | --- |
+| XGBoost with the car's history | 59.5% | 0.723 | 0.528 |
+| XGBoost without it | 53.9% | 0.703 | 0.540 |
+| Average for the make, model and age | 47.8% | 0.676 | 0.553 |
 
-The base rate is 27.9%. Expected calibration error is 0.009, nearly all of it a uniform
-over-prediction. Per-make, per-age and per-fuel slices are in [results/](results).
+- 27.9% of all cars failed, so the riskiest tenth failed 2.1 times as often as average.
+- ROC AUC is how well the model ranks risky cars above safe ones: 0.5 is guessing, 1 is perfect.
+- Predicted and actual risk differ by 0.9 points on average (expected calibration error).
 
-<!-- version 2 -->
+Results by make, age and fuel are in [results/](results).
 
 ## Data
 
-Every MOT test the Driver and Vehicle Standards Agency published for 2019 to 2025, with one row per
-defect in a second file set. Contains public sector information licensed under the Open Government
-Licence v3.0.
+Every MOT test published by the Driver and Vehicle Standards Agency for 2019 to 2025: 287.5 million
+tests, with a second set of files listing each fault. Version 1 used 2022 to 2025. Contains public
+sector information licensed under the Open Government Licence v3.0.
 
 ## Pipeline
 
-| Step | Output |
+| Step | What it does |
 | --- | --- |
-| `fetch` | Source archives in a Unity Catalog volume, unmodified |
-| `bronze` | All columns as strings in Delta, reconciled to the exact published row count |
-| `silver` | Typed tests on class 4 vehicles, defects aggregated to eight areas per test |
-| `history` | Point-in-time vehicle history, five-year window |
-| `features` | 46 features as Parquet, partitioned by split |
-| `train-*` | Failure model, ablation without history, one model per failure area |
-| `app_data` | Model comparison at matched age and mileage |
+| `fetch` | Downloads the published files and keeps them unchanged |
+| `bronze` | Loads every row into Delta tables and checks the row counts against the source |
+| `silver` | Types the values, keeps cars and light vans, and counts faults in eight areas per test |
+| `history` | Works out what was known about each car the day before each test, up to five years back |
+| `features` | Turns each test into 46 model inputs |
+| `train-*` | Trains the main model, one without car history, and one for each area a car can fail on |
+| `app_data` | Compares models of car at the same age and mileage |
 
-Bronze years are replaced with a single `replaceWhere` commit, so a rerun is idempotent. The
-holdout comparison is a separate job that refuses to run twice.
+Reloading a year replaces it in one step, so a rerun can't leave duplicates.
 
-## Design decisions
+## Decisions and trade-offs
 
-**Temporal split.** A random split puts the same vehicle on both sides and hides drift. Group
-rates come from 2022 and 2023, training from 2024, early stopping from January to March 2025.
-Target encodings therefore never see a training label.
+**Train on the past, test on the future.** The model learns from 2024 and is checked on 2025, which
+is how it would be used. A random split could put the same car in both halves and flatter the
+score. The cost is that it learns from one year only.
 
-**Point-in-time history.** The window is `rangeBetween(-1826, -1)` over days, so a same-day test
-cannot leak. A test in the suite mutates every outcome from a cut-off date onwards and asserts that
-earlier features are unchanged.
+**Only use what was known at the time.** History stops the day before each test, so a same-day test
+can't leak in. An automated test rewrites later results and checks that earlier inputs don't change.
 
-**Label.** `PRS`, a defect repaired within the hour, counts as a failure because the car was
-presented with it. Using the final result instead would lower the base rate and predict the
-garage's turnaround as much as the car's condition.
+**A car fixed within the hour counts as failed.** It arrived with a fault. Counting it as a pass
+would partly predict how fast the garage works.
 
-**Second full tests.** A full test within 60 days of a failure is a repair check. It is dropped as a
-training example but stays visible to later history.
+**A second full test within 60 days of a fail is left out.** It checks a repair and isn't the car's
+yearly test. It still counts towards the car's later history.
 
-**XGBoost over LightGBM.** Log loss differed by less than 0.0005 on the tuning months, the
-tie threshold set beforehand. XGBoost's external iterator also bins data without holding the raw matrix.
+**XGBoost over LightGBM.** They tied, and XGBoost was set to win a tie before the comparison. It can
+also take the data in slices, which keeps memory low.
 
-**Single node over distributed training.** 32.6 million rows quantise to one byte per value and fit
-one serverless machine. Distributed boosting would add a cluster and network cost to solve a memory
-problem that quantisation already solves.
+**All the data, on one machine.** XGBoost stores one byte per value once the data is binned, so 32.6
+million rows fit. A cluster would add cost and moving parts to solve a problem that is already
+solved.
 
-**Static app data.** The app loads model files and JSON extracts, so it needs no running warehouse.
-The cost is a redeploy for every new model.
+**The model lives inside the app.** There is no separate service to run or pay for. Updating the
+model means deploying the app again.
 
-## Failure modes handled
+## What went wrong, and the fix
 
-- **Silent row loss.** The seven years use three CSV dialects: pipes, commas with backslash
-  escapes and commas with doubled quotes. One column was also renamed. A tolerant reader dropped 1.65
-  million rows. Reads now use `FAILFAST` and fail on any count mismatch.
-- **Deflate64 archives.** Two years use a method `zipfile` can't read. They are streamed through
-  `inflate64` with size and CRC-32 verified.
-- **Out of memory in training.** Loading all rows killed the process. They are now memory-mapped and
-  passed to XGBoost in slices of one million.
-- **Shared identifiers.** One `vehicle_id` holds over 1,400 unrelated tests and is excluded.
+- **Missing rows.** The files mix three CSV formats, and a forgiving reader silently dropped 1.65
+  million rows. Loads now stop on any bad row or count mismatch.
+- **Zip files Python can't open.** Two years use Deflate64. They are unpacked with `inflate64`, and
+  the size and checksum are verified.
+- **Out of memory in training.** Loading every row at once killed the run. Rows are now read from
+  disk a million at a time.
+- **A vehicle number that isn't one car.** It holds over 1,400 tests, so it is left out.
 
-## Limitations
+## Limits
 
-- Labels are test outcomes, which reflect tester behaviour as well as condition. They don't measure
-  roadworthiness between tests.
-- Repairs made before a test aren't recorded, which caps achievable discrimination.
-- Calibration varies by make. In version 1 Isuzu was over-predicted by 1.7 points.
-- Failure rates drift year to year. The level correction is fitted on the latest quarter and needs
-  refitting when new data is published.
+- It predicts the test result, not whether a car is safe to drive.
+- It can't see repairs made just before a test, because they aren't recorded.
+- Version 1 runs slightly high, and more so for some makes: 1.7 points for Isuzu. Version 2
+  corrects the overall level, which needs repeating as new data is published.
+- Comparisons between models allow for age and mileage, but not for how the cars were driven or
+  looked after.
+- It isn't retrained automatically yet.
 
 ## Run it
 

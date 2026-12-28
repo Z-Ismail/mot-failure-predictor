@@ -7,27 +7,48 @@ Two cars of the same make, model and age can have very different chances of pass
 that, so this model adds each car's own MOT history. There are two hard parts: linking hundreds of
 millions of tests car by car, and making sure the model only sees what was known before each test.
 
+![The app: an 11-year-old Corsa with a 49% chance of failing, most likely on its lights](docs/app.png)
+
 ## Results
 
-Version 1, scored once on 15.8 million tests from July to December 2025 that it had never seen:
+Both versions were scored once on the same 7.1 million tests from April to June 2025:
 
-| Model | Riskiest tenth that failed | ROC AUC | Log loss |
-| --- | --- | --- | --- |
-| XGBoost with the car's history | 59.5% | 0.723 | 0.528 |
-| XGBoost without it | 53.9% | 0.703 | 0.540 |
-| Average for the make, model and age | 47.8% | 0.676 | 0.553 |
+| Model | Riskiest tenth that failed | ROC AUC | Log loss | Average risk (27.3% really failed) |
+| --- | --- | --- | --- | --- |
+| **Version 2** | **60.6%** | **0.730** | **0.518** | **27.4%** |
+| Version 1 | 59.5% | 0.725 | 0.522 | 28.5% |
+| Version 2 without the car's history | 54.8% | 0.708 | 0.532 | 27.4% |
+| Average for the make, model and age | 48.8% | 0.681 | 0.546 | 28.1% |
 
-- 27.9% of all cars failed, so the riskiest tenth failed 2.1 times as often as average.
+- **Finding risky cars:** the riskiest tenth failed 2.2 times as often as average.
+- **Trusting the number:** predicted and actual risk differ by 0.1 points on average, down from 1.2
+  (expected calibration error). Of the cars given a 30 to 40% risk, 34.7% failed.
+- **What it will fail on:** for cars that failed, one of the model's two best guesses was right 71%
+  of the time. Always guessing the two commonest faults gets 61%.
 - ROC AUC is how well the model ranks risky cars above safe ones: 0.5 is guessing, 1 is perfect.
-- Predicted and actual risk differ by 0.9 points on average (expected calibration error).
 
-Results by make, age and fuel are in [results/](results).
+The comparison leans slightly towards version 1, which used April to June to decide when to stop
+training. Version 2 never saw those months.
+
+Version 1 also had a final test on 15.8 million tests from July to December 2025: 59.5% of its
+riskiest tenth failed, with a ROC AUC of 0.723. Version 2 wasn't scored on those months, because
+they had already been used. Its own final test needs the 2026 data, which isn't published yet.
+
+Results by make, age, fuel and fault are in [results/](results).
+
+### What version 2 changed
+
+- **Longer history.** It looks back five years instead of two, using 118 million older tests.
+- **What will fail.** Eight extra models cover brakes, tyres, suspension, steering, lights, bodywork,
+  emissions and visibility.
+- **A level correction.** Fewer cars failed in 2025 than in 2024, so version 1 ran 1.2 points high.
+  Version 2 shifts its risks to match January to March 2025.
 
 ## Data
 
 Every MOT test published by the Driver and Vehicle Standards Agency for 2019 to 2025: 287.5 million
-tests, with a second set of files listing each fault. Version 1 used 2022 to 2025. Contains public
-sector information licensed under the Open Government Licence v3.0.
+tests, with a second set of files listing each fault. Contains public sector information licensed
+under the Open Government Licence v3.0.
 
 ## Pipeline
 
@@ -59,6 +80,10 @@ would partly predict how fast the garage works.
 **A second full test within 60 days of a fail is left out.** It checks a repair and isn't the car's
 yearly test. It still counts towards the car's later history.
 
+**No outside data.** Weather, postcode area and safety recalls were each tried on 4% of the cars.
+None moved ROC AUC by more than 0.0005, about the size of the noise, so none was worth another
+source to maintain.
+
 **XGBoost over LightGBM.** They tied, and XGBoost was set to win a tie before the comparison. It can
 also take the data in slices, which keeps memory low.
 
@@ -77,14 +102,20 @@ model means deploying the app again.
   the size and checksum are verified.
 - **Out of memory in training.** Loading every row at once killed the run. Rows are now read from
   disk a million at a time.
+- **Vehicle numbers that aren't random.** Even numbers belong to much older cars: 41% fail, against
+  22% of odd ones. Samples taken by number were skewed, so cars are now dealt out by a hash.
+- **Jobs that wouldn't start.** Databricks Free Edition refused a job of nine steps and accepted one
+  of five, so the work is split into two jobs.
 - **A vehicle number that isn't one car.** It holds over 1,400 tests, so it is left out.
 
 ## Limits
 
 - It predicts the test result, not whether a car is safe to drive.
 - It can't see repairs made just before a test, because they aren't recorded.
-- Version 1 runs slightly high, and more so for some makes: 1.7 points for Isuzu. Version 2
-  corrects the overall level, which needs repeating as new data is published.
+- The overall level is right, but some makes are still slightly off: Isuzu is 1.1 points high. The
+  level correction needs repeating as new data is published.
+- The gain in ranking from version 1 to version 2 is small. Most of what a car's record can say was
+  already in version 1.
 - Comparisons between models allow for age and mileage, but not for how the cars were driven or
   looked after.
 - It isn't retrained automatically yet.

@@ -107,3 +107,8 @@ databricks apps deploy mot-failure-predictor --profile <databricks profile> \
 # or on your own machine
 cd app && pip install -r requirements.txt && streamlit run app.py
 ```
+
+## Licence
+
+The code is under the [MIT licence](LICENSE). The MOT data, and the figures made from it in
+`app/data` and `results`, contain public sector information under the Open Government Licence v3.0.

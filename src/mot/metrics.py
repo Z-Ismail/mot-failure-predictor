@@ -60,14 +60,25 @@ def best_guesses(failed_on: np.ndarray, risks: np.ndarray) -> dict[str, float]:
     }
 
 
-def summary(failed: np.ndarray, risk: np.ndarray) -> dict[str, float]:
-    from sklearn.metrics import log_loss, roc_auc_score
+def calibration_error(failed: np.ndarray, risk: np.ndarray) -> float:
+    """Expected calibration error: the average gap between predicted and actual, over ten bins."""
+    bins = calibration(failed, risk)
+    return sum(b["cars"] * abs(b["predicted"] - b["actual"]) for b in bins) / len(risk)
 
+
+def summary(failed: np.ndarray, risk: np.ndarray) -> dict[str, float]:
+    from sklearn.metrics import average_precision_score, log_loss, roc_auc_score
+
+    rate, top = float(failed.mean()), top_tenth(failed, risk)
     return {
         "tests": float(len(failed)),
-        "fail_rate": float(failed.mean()),
+        "fail_rate": rate,
         "mean_risk": float(risk.mean()),
-        "top_tenth": top_tenth(failed, risk),
+        "top_tenth": top,
+        "lift_top_tenth": top / rate,
         "auc": float(roc_auc_score(failed, risk)),
+        "pr_auc": float(average_precision_score(failed, risk)),
         "log_loss": float(log_loss(failed, risk)),
+        "brier": float(np.mean((risk - failed) ** 2, dtype=np.float64)),
+        "calibration_error": calibration_error(failed, risk),
     }

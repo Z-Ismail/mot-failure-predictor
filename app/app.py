@@ -5,9 +5,10 @@ import altair as alt
 import pandas as pd
 import streamlit as st
 
-from scoring import AREAS, FUELS, Car, LastTest, ModelTable, Scorer
+from scoring import AREAS, FUELS, Car, EarlierTest, LastTest, ModelTable, Scorer
 
 DATA = Path(__file__).parent / "data"
+OUTCOMES = {"F": "Failed", "PRS": "Failed, fixed on the spot", "P": "Passed"}
 UP, DOWN, QUIET = "#c2410c", "#0f766e", "#94a3b8"
 
 st.set_page_config(page_title="MOT Failure Predictor", layout="wide")
@@ -48,6 +49,19 @@ def nice(name: str) -> str:
 
 def band_name(low: int, high: int, unit: str) -> str:
     return f"{low} to {high} {unit}"
+
+
+def show_faults(faults: list[tuple[str, float]]) -> None:
+    shown = pd.DataFrame(faults[:4], columns=["Area", "Chance"])
+    shown["Area"] = shown["Area"].str.title()
+    base = alt.Chart(shown).encode(
+        y=alt.Y("Area:N", sort=None, title=None),
+        x=alt.X("Chance:Q", title=None, axis=None, scale=alt.Scale(domainMin=0, padding=30)),
+    )
+    label = base.mark_text(align="left", dx=5).encode(text=alt.Text("Chance:Q", format=".0%"))
+    chart = alt.layer(base.mark_bar(size=16, color=UP), label)
+    st.altair_chart(chart.properties(height=34 * len(shown)), width="stretch")
+    st.caption("The chance of failing on each. A car can fail on several.")
 
 
 def show_reasons(reasons: list[tuple[str, float]]) -> None:
@@ -97,39 +111,53 @@ def check_a_car() -> None:
         area = a.selectbox(
             "Postcode area of the test centre", areas, areas.index("B") if "B" in areas else 0
         )
-        months = [dt.date(2000, m, 1).strftime("%B") for m in range(1, 13)]
-        month = b.selectbox("Month of the test", months, dt.date.today().month - 1)
+        day = b.date_input("Date of the test", dt.date.today(), format="DD/MM/YYYY")
 
-        last = None
-        past_fails = past_tests = 0
+        last = before = None
+        past_tests = past_fails = 0
         if st.toggle("Add its last MOT", value=True):
             c, d = st.columns(2)
-            outcome = c.radio("Result", ["Failed", "Passed"], horizontal=True)
-            ago = d.slider("Months ago", 1, 24, 12)
+            outcome = c.radio("Result", list(OUTCOMES), format_func=OUTCOMES.get, horizontal=True)
+            ago = d.slider("Months ago", 1, 36, 12)
             last_miles = c.number_input("Mileage then", 0, 400_000, 72_000, 1_000)
-            other = d.selectbox(
-                "Other yearly MOTs in the last two years", ["None", "One pass", "One fail"]
-            )
+            failed = outcome != "P"
             faults = st.multiselect(
                 "What it failed on",
                 AREAS,
                 ["brakes"],
                 format_func=str.title,
-                disabled=outcome == "Passed",
+                disabled=not failed,
             )
             warned = st.multiselect(
                 "Warnings (advisories)", AREAS, ["tyres"], format_func=str.title
             )
-            failed = outcome == "Failed"
             last = LastTest(
                 days_ago=round(ago * 30.4),
                 miles=last_miles,
                 failed=failed,
                 faults=dict.fromkeys(faults, 1) if failed else {},
                 warnings=dict.fromkeys(warned, 1),
+                fixed_at_once=outcome == "PRS",
             )
-            past_tests = 1 + (other != "None")
-            past_fails = int(failed) + (other == "One fail")
+            past_tests, past_fails = 1, int(failed)
+
+            if st.toggle("Add the MOTs before that"):
+                st.caption("Only the yearly MOTs from the last five years count.")
+                e, f = st.columns(2)
+                earlier = e.number_input("How many", 1, 6, 1)
+                earlier_fails = f.number_input("How many it failed", 0, earlier, 0)
+                g, h = st.columns(2)
+                before = EarlierTest(
+                    failed=st.checkbox(
+                        "It failed the latest of these",
+                        value=earlier_fails == earlier,
+                        disabled=earlier_fails in (0, earlier),
+                    ),
+                    faults=g.number_input("Faults at the latest of these", 0, 20, 0),
+                    warnings=h.number_input("Warnings at the latest of these", 0, 20, 0),
+                )
+                past_tests += earlier
+                past_fails += earlier_fails
 
     car = Car(
         make,
@@ -139,10 +167,12 @@ def check_a_car() -> None:
         fuel,
         cc or None,
         area,
-        months.index(month) + 1,
+        day.month,
+        day.isoweekday() % 7 + 1,  # Sunday is 1, as in the pipeline
         last,
         past_tests,
         past_fails,
+        before,
     )
     risk, reasons = scorer().score(car)
     with result:
@@ -155,6 +185,8 @@ def check_a_car() -> None:
                 f"On average, **{usual[1]:.0%}** of cars {ages[0]} to {ages[1]} years old with "
                 f"{mileage[0]},000 to {mileage[1]},000 miles fail."
             )
+        st.subheader("What it's most likely to fail on")
+        show_faults(scorer().faults(car))
         st.subheader("What moves this car's risk")
         show_reasons(reasons)
         st.caption(

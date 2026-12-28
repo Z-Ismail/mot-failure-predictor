@@ -44,6 +44,11 @@ def test_top_tenth_and_calibration():
     failed = np.array([1, 1, 0, 0, 0, 0, 0, 0, 0, 0] * 10, dtype=float)
     risk = np.where(failed == 1, 0.9, 0.1)
     assert metrics.top_tenth(failed, risk) == 1.0
+    # Every risk is 0.1 away from what happened.
+    assert abs(metrics.calibration_error(failed, risk) - 0.1) < 1e-9
+    got = metrics.summary(failed, risk)
+    assert (got["lift_top_tenth"], got["auc"], got["pr_auc"]) == (5.0, 1.0, 1.0)
+    assert abs(got["brier"] - 0.01) < 1e-9
     low, high = metrics.calibration(failed, risk)
     assert (low["cars"], low["actual"], high["cars"], high["actual"]) == (80, 0.0, 20, 1.0)
 

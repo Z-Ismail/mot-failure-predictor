@@ -37,6 +37,7 @@ Needs Python 3.12, Java 17, the Databricks CLI and Terraform.
 ```sh
 pip install -e ".[dev]" && pytest
 python -m build
+# run infra/bootstrap.sql once in the SQL editor, then:
 terraform -chdir=infra init
 terraform -chdir=infra apply -var profile=<databricks profile>
 ```

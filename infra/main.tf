@@ -12,13 +12,9 @@ locals {
   }
 }
 
-resource "databricks_catalog" "mot" {
-  name    = var.catalog
-  comment = "MOT Failure Predictor"
-}
-
+# The catalog is made by bootstrap.sql: with default storage, only SQL can create one.
 resource "databricks_schema" "mot" {
-  catalog_name = databricks_catalog.mot.name
+  catalog_name = var.catalog
   name         = var.schema
   comment      = "MOT Failure Predictor"
 }

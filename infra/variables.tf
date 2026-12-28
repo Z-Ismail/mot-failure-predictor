@@ -4,7 +4,7 @@ variable "profile" {
 }
 
 variable "catalog" {
-  description = "Catalog created for this project. Nothing outside it is managed."
+  description = "Catalog made by bootstrap.sql. Nothing outside it is managed."
   type        = string
   default     = "mot_dev"
 }

@@ -49,14 +49,7 @@ resource "databricks_job" "pipeline" {
   name                = "mot-pipeline"
   max_concurrent_runs = 1
 
-  environment {
-    environment_key = "mot"
-    spec {
-      environment_version = "5"
-      dependencies        = [databricks_file.wheel.path]
-    }
-  }
-
+  # Databricks returns these in name order, so any other order shows up as a change.
   environment {
     environment_key = "model"
     spec {
@@ -67,6 +60,14 @@ resource "databricks_job" "pipeline" {
         "lightgbm==4.7.0",
         "scikit-learn==1.6.1",
       ]
+    }
+  }
+
+  environment {
+    environment_key = "mot"
+    spec {
+      environment_version = "5"
+      dependencies        = [databricks_file.wheel.path]
     }
   }
 

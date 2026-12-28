@@ -4,7 +4,7 @@ dist/
 .venv/
 .pytest_cache/
 .ruff_cache/
-data/
+/data/
 .terraform/
 *.tfstate*
 *.tfvars

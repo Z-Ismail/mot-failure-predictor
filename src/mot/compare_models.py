@@ -75,9 +75,11 @@ def export(rows: DataFrame, overall: DataFrame, rates: dict[str, DataFrame], out
     (folder / "models.json").write_text(json.dumps(models, separators=(",", ":")))
     known = rows.select("make", "model").distinct()
     model_rate = rates["model_rate"].join(known, ["make", "model"])
+    # Garages have typed thousands of odd makes. The app only offers the ones compared above.
+    make_rate = rates["make_rate"].join(known.select("make").distinct(), "make")
     lookups = {
         "model_rate": [list(r) for r in model_rate.orderBy("make", "model").collect()],
-        "make_rate": [list(r) for r in rates["make_rate"].orderBy("make").collect()],
+        "make_rate": [list(r) for r in make_rate.orderBy("make").collect()],
         "area_rate": [list(r) for r in rates["area_rate"].orderBy("postcode_area").collect()],
     }
     (folder / "rates.json").write_text(json.dumps(lookups, separators=(",", ":")))

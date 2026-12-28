@@ -41,6 +41,7 @@ sector information licensed under the Open Government Licence v3.0.
 | `train-*` | Trains the main model, one without car history, and one for each area a car can fail on |
 | `app_data` | Compares models of car at the same age and mileage |
 
+The steps run as two Databricks jobs, `mot-pipeline` up to `features` and `mot-train` after it.
 Reloading a year replaces it in one step, so a rerun can't leave duplicates.
 
 ## Decisions and trade-offs

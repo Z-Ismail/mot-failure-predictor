@@ -81,7 +81,7 @@ def test_training_never_opens_the_checking_months(tmp_path, monkeypatch):
         table = {name: x[:, i] for i, name in enumerate(FEATURES)}
         table["failed"] = (x[:, 0] > 0.6).astype("int32")
         table |= {f"failed_{a}": table["failed"] for a in AREAS}
-        table["vehicle_id"] = np.arange(600)
+        table["share"] = np.arange(600) % 4
         pq.write_table(pa.table(table), folder / "part.parquet")
     (tmp_path / "rows" / "split=check").mkdir()
     (tmp_path / "rows" / "split=check" / "part.parquet").write_text("opening this would fail")
@@ -143,3 +143,29 @@ def test_gaps_become_unknown_but_an_unseen_model_is_average(spark):
     row = df.where("split = 'train'").withColumn("miles_since_last", F.lit(None).cast("float"))
     got = features.model_rows(row, features.rate_tables(df)).first()
     assert (got.miles_since_last, got.model_rate, got.make_rate) == (-1.0, 0.0, 0.0)
+
+
+def test_shares_hold_similar_cars_when_vehicle_numbers_do_not(spark):
+    """In the real data even vehicle numbers are older cars, so every share needs both kinds."""
+    row = {
+        "split": "train",
+        "make": "FORD",
+        "model": "KA",
+        "postcode_area": "LS",
+        "miles": 50_000,
+        "engine_cc": 1200,
+        "test_date": date(2024, 5, 1),
+        "failed": 0,
+        "fuel_type": "PE",
+        **{name: 1.0 for name in features.HISTORY},
+    }
+    cars = [{**row, "test_id": i, "vehicle_id": i, "age_days": 365} for i in range(4_000)]
+    df = answered(spark.createDataFrame(cars))
+    past = answered(spark.createDataFrame([{**cars[0], "split": "rates"}]))
+    rows = features.model_rows(df, features.rate_tables(past))
+    got = rows.groupBy("share").agg(
+        F.count("*").alias("n"), F.avg(F.col("vehicle_id") % 2).alias("odd")
+    )
+    shares = {r.share: r for r in got.collect()}
+    assert sorted(shares) == [0, 1, 2, 3]
+    assert all(850 < r.n < 1150 and 0.44 < r.odd < 0.56 for r in shares.values())

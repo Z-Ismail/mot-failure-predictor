@@ -25,6 +25,9 @@ ANSWERS = ["failed", *[f"failed_{a}" for a in AREAS]]
 
 FUELS = {"PE": 0, "DI": 1, "HY": 2, "EL": 3, "ED": 4}
 MAX_AGE_BAND = 25
+# Cars are dealt into this many random shares. The published vehicle numbers can't be used for it:
+# even ones belong to much older cars than odd ones.
+SHARES = 4
 MODEL_SPLITS = ("train", "tune", "check")
 # How many average tests a group is blended with, so a rare model stays near the average.
 PRIOR = 50
@@ -94,6 +97,7 @@ def model_rows(yearly: DataFrame, rates: dict[str, DataFrame]) -> DataFrame:
         "make",
         "model",
         "age_band",
+        F.pmod(F.xxhash64("vehicle_id"), F.lit(SHARES)).cast("int").alias("share"),
         *[F.col(a).cast("int") for a in ANSWERS],
         *[
             F.coalesce(F.col(c).cast("float"), F.lit(filled(c)).cast("float")).alias(c)

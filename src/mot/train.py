@@ -21,8 +21,6 @@ from mot.features import CAR, FEATURES, MODEL
 SLICE = 1_000_000
 ROUNDS = 600
 STOP_AFTER = 25
-# The eight fault models learn from every fourth car, about 8 million tests, to keep the run short.
-SHARE = 4
 
 
 class Rows(NamedTuple):
@@ -184,7 +182,8 @@ def fit_faults(rows: str, out: str) -> dict:
     folder = Path(out)
     folder.mkdir(parents=True, exist_ok=True)
     answers = tuple(f"failed_{a}" for a in AREAS)
-    some = pc.equal(pc.bit_wise_and(pc.field("vehicle_id"), SHARE - 1), 0)
+    # One share of the cars is about 8 million tests, which keeps the run short.
+    some = pc.field("share") == 0
     settings = SETTINGS | {"max_depth": 6}
     results = {}
     with tempfile.TemporaryDirectory() as scratch:

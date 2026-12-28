@@ -3,17 +3,22 @@ locals {
   raw      = "/Volumes/${databricks_schema.mot.catalog_name}/${databricks_schema.mot.name}/${databricks_volume.raw.name}"
   years    = [for y in var.years : tostring(y)]
 
-  # Each step waits for the one before it.
-  steps = {
-    fetch                 = null
-    bronze                = "fetch"
-    silver                = "bronze"
-    history               = "silver"
-    features              = "history"
-    train-xgboost         = "features"
-    train-faults          = "train-xgboost"
-    train-without_history = "train-faults"
-    app_data              = "train-without_history"
+  # Each step waits for the one before it. Free Edition runs at most five tasks at once, and
+  # has refused a job with more than five, so the work is split into two jobs.
+  jobs = {
+    mot-pipeline = {
+      fetch    = null
+      bronze   = "fetch"
+      silver   = "bronze"
+      history  = "silver"
+      features = "history"
+    }
+    mot-train = {
+      train-xgboost         = null
+      train-faults          = "train-xgboost"
+      train-without_history = "train-faults"
+      app_data              = "train-without_history"
+    }
   }
 }
 
@@ -44,8 +49,14 @@ resource "databricks_file" "wheel" {
   path   = "/Volumes/${databricks_schema.mot.catalog_name}/${databricks_schema.mot.name}/${databricks_volume.code.name}/${basename(var.wheel)}"
 }
 
+moved {
+  from = databricks_job.pipeline
+  to   = databricks_job.pipeline["mot-pipeline"]
+}
+
 resource "databricks_job" "pipeline" {
-  name                = "mot-pipeline"
+  for_each            = local.jobs
+  name                = each.key
   max_concurrent_runs = 1
 
   # Databricks returns these in name order, so any other order shows up as a change.
@@ -70,7 +81,7 @@ resource "databricks_job" "pipeline" {
   }
 
   dynamic "task" {
-    for_each = local.steps
+    for_each = each.value
     content {
       task_key        = task.key
       environment_key = startswith(task.key, "train-") ? "model" : "mot"
@@ -138,6 +149,6 @@ output "app_url" {
   value = databricks_app.mot.url
 }
 
-output "job_id" {
-  value = databricks_job.pipeline.id
+output "job_ids" {
+  value = { for name, job in databricks_job.pipeline : name => job.id }
 }

@@ -23,6 +23,7 @@ def folders(tmp_path, monkeypatch):
         x[:, FEATURES.index("month")] = 5
         table = {name: x[:, i] for i, name in enumerate(FEATURES)}
         table["vehicle_id"] = np.arange(TESTS) * 25 + 4
+        table["share"] = np.arange(TESTS) % 4
         table["make"] = rng.choice(["FORD", "KIA"], TESTS)
         table["model"] = ["ONLY HERE" if split == "check" and i == 0 else "X" for i in range(TESTS)]
         table["age_band"] = rng.integers(3, 6, TESTS).astype("int32")

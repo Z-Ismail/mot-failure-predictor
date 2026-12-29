@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MOT Failure Predictor</title>
+<meta name="description" content="The chance that a car fails its next MOT, and what to check first.">
+<link rel="icon" href="/static/icon.svg">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="bench">
+<nav aria-label="Pages"><a href="/" aria-current="page">Check a car</a><a href="/models">Compare models</a></nav>
+<div class="pad"><main class="sheet">
+  <header><h1>Before its MOT</h1><p>A prediction from past tests. Not an MOT certificate.</p></header>
+
+  <form id="form" autocomplete="off">
+    <div class="fields">
+      <div class="field"><label for="make">Make</label><select id="make"></select></div>
+      <div class="field"><label for="model">Model</label><select id="model"></select></div>
+      <div class="field wide"><label for="miles">Miles on the clock</label>
+        <div class="clock"><button type="button" id="less" aria-label="1,000 fewer miles">−</button><input id="miles" inputmode="numeric" maxlength="6" value="084000"><button type="button" id="more" aria-label="1,000 more miles">+</button></div></div>
+      <div class="field"><label for="age">Age in years</label><input id="age" type="number" min="3" max="25" step="0.5" value="11" required></div>
+      <div class="field"><label for="fuel">Fuel</label><select id="fuel"></select></div>
+      <div class="field wide"><label for="result">Its last MOT</label>
+        <select id="result"><option value="F">Failed</option><option value="PRS">Failed, fixed on the spot</option><option value="P">Passed</option><option value="">Don’t know, or hasn’t had one</option></select></div>
+    </div>
+    <fieldset id="faults-box" style="margin-top:16px"><legend>What it failed on</legend><div class="ticks" id="faults"></div></fieldset>
+    <fieldset id="warnings-box" style="margin-top:16px"><legend>Warnings it was given (advisories)</legend><div class="ticks" id="warnings"></div></fieldset>
+    <details style="margin-top:18px">
+      <summary><span id="summary"></span><u>Change these</u></summary>
+      <div>
+        <div class="fields four">
+          <div class="field"><label for="cc">Engine size in cc, if you know it</label><input id="cc" type="number" min="0" max="8000" step="1" value="1200"></div>
+          <div class="field"><label for="postcode">Postcode area of the garage</label><select id="postcode"></select></div>
+          <div class="field"><label for="date">Date of the test</label><input id="date" type="date" required></div>
+          <div class="field last"><label for="ago">Months since its last MOT</label><input id="ago" type="number" min="1" max="36" value="12" required></div>
+          <div class="field last"><label for="then">Miles at its last MOT</label><input id="then" type="number" min="0" max="400000" step="1" value="72000"></div>
+        </div>
+        <div class="last">
+          <label class="check" style="margin-top:12px"><input type="checkbox" id="earlier">Add the MOTs before that</label>
+          <div id="earlier-box" hidden>
+            <p class="small" style="margin-bottom:10px">Only the yearly MOTs from the last five years count.</p>
+            <div class="fields four">
+              <div class="field"><label for="tests">How many</label><input id="tests" type="number" min="1" max="6" value="1" required></div>
+              <div class="field"><label for="fails">How many it failed</label><input id="fails" type="number" min="0" max="1" value="0" required></div>
+              <div class="field"><label for="old-faults">Faults at the latest of these</label><input id="old-faults" type="number" min="0" max="20" value="0" required></div>
+              <div class="field"><label for="old-warnings">Warnings at the latest of these</label><input id="old-warnings" type="number" min="0" max="20" value="0" required></div>
+            </div>
+            <label class="check" id="latest-box" hidden><input type="checkbox" id="latest">It failed the latest of these</label>
+          </div>
+        </div>
+      </div>
+    </details>
+  </form>
+
+  <p class="error" id="error" role="alert" hidden></p>
+
+  <div class="answer sheet" id="answer" style="padding:0" hidden>
+    <div class="two band">
+      <svg class="car" id="car" viewBox="0 0 640 318" role="img">
+        <path d="M8 262H632" stroke="#1c1b17" stroke-width="1.5"/>
+        <path d="M42 214C36 196 38 176 48 164C60 150 100 138 176 128L250 76C268 64 300 58 350 58C420 58 470 64 510 80L566 134C584 140 592 152 594 172L598 206C598 214 594 218 586 218L540 218A48 48 0 0 0 444 218L198 218A48 48 0 0 0 102 218L50 218Z" fill="#fff8d6" stroke="#1c1b17" stroke-width="3.2" stroke-linejoin="round"/>
+        <path d="M216 128L268 84C282 75 310 71 344 71V128ZM358 71C420 71 466 76 500 90L538 128H358Z" fill="#fff" stroke="#1c1b17" stroke-width="2" stroke-linejoin="round"/>
+        <path d="M351 71V206M206 130C198 160 202 188 214 206H438M538 130C522 152 480 158 446 186M306 146H330M460 146H484M48 190H96M598 192H548" fill="none" stroke="#1c1b17" stroke-width="1.6" stroke-linecap="round"/>
+        <g fill="#1c1b17"><circle cx="150" cy="222" r="40"/><circle cx="492" cy="222" r="40"/></g>
+        <g fill="#fff8d6" stroke="#1c1b17" stroke-width="1.5"><circle cx="150" cy="222" r="27"/><circle cx="492" cy="222" r="27"/></g>
+        <g id="parts"></g>
+        <g fill="#1c1b17"><circle cx="150" cy="222" r="4"/><circle cx="492" cy="222" r="4"/></g>
+        <g id="marks"></g>
+      </svg>
+      <div class="says" aria-live="polite">
+        <p class="pen" id="verdict"></p>
+        <p style="font-size:20px">This car has a <b id="risk"></b>.<span id="average"></span></p>
+        <svg class="scale" viewBox="0 0 400 74" role="img" id="scale">
+          <path d="M10 40H390M10 28V52M105 34V46M200 28V52M295 34V46M390 28V52" stroke="#1c1b17" stroke-width="1.8" fill="none"/>
+          <g font-size="16"><text x="10" y="70">0%</text><text x="200" y="70" text-anchor="middle">50%</text><text x="390" y="70" text-anchor="end">100%</text></g>
+          <path id="tick" d="M0 26V54" stroke="#1c1b17" stroke-width="6"/>
+          <path id="cross" d="M-11 28L11 53M10 27L-12 52" stroke="#b3210a" stroke-width="5" stroke-linecap="round"/>
+        </svg>
+        <p class="small">The red cross is this car.<span id="key"> The black bar is the average.</span></p>
+      </div>
+    </div>
+    <div class="two band">
+      <section><h2>Check these before you go</h2><div id="jobs"></div><p class="note">The percentage is the chance of failing on each. A car can fail on several. Less likely: <span id="rest"></span>.</p></section>
+      <section><h2>What moves its risk</h2><div id="why"></div><p class="note">Percentage points added or taken away, compared with an average car.</p></section>
+    </div>
+  </div>
+
+  <footer>This predicts a test result. It doesn’t say whether a car is safe to drive. Contains public sector information licensed under the Open Government Licence v3.0. Source: Driver and Vehicle Standards Agency.</footer>
+</main></div>
+</div>
+<script type="module" src="/static/car.js"></script>
+</body>
+</html>

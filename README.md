@@ -7,7 +7,7 @@ Two cars of the same make, model and age can have very different chances of pass
 that, so this model adds each car's own MOT history. There are two hard parts: linking hundreds of
 millions of tests car by car, and making sure the model only sees what was known before each test.
 
-![The app: an 11-year-old Corsa with a 49% chance of failing, most likely on its lights](docs/app.png)
+![The app, drawn as a garage job sheet: an 11-year-old Corsa with a 49% chance of failing, most likely on its lights](docs/app.png)
 
 ## Results
 
@@ -94,6 +94,10 @@ solved.
 **The model lives inside the app.** There is no separate service to run or pay for. Updating the
 model means deploying the app again.
 
+**A small web page over Streamlit.** The first version of the app was quick to build in Streamlit,
+but every page looks like a Streamlit page. Now FastAPI answers from the model and two plain HTML
+pages draw the result. The cost is more code: about 470 lines of HTML, CSS and JavaScript.
+
 ## What went wrong, and the fix
 
 - **Missing rows.** The files mix three CSV formats, and a forgiving reader silently dropped 1.65
@@ -136,10 +140,11 @@ databricks sync app /Workspace/Users/<you>/mot-failure-predictor/app --profile <
 databricks apps deploy mot-failure-predictor --profile <databricks profile> \
   --source-code-path /Workspace/Users/<you>/mot-failure-predictor/app
 # or on your own machine
-cd app && pip install -r requirements.txt && streamlit run app.py
+cd app && pip install -r requirements.txt && python app.py   # http://localhost:8000
 ```
 
 ## Licence
 
-The code is under the [MIT licence](LICENSE). The MOT data, and the figures made from it in
+The code is under the [MIT licence](LICENSE). The fonts in `app/static/fonts` are under the SIL Open
+Font License, included beside them. The MOT data, and the figures made from it in
 `app/data` and `results`, contain public sector information under the Open Government Licence v3.0.

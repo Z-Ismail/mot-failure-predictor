@@ -10,7 +10,7 @@ requires-python = ">=3.12"
 dependencies = ["inflate64==1.1.1"]
 
 [project.optional-dependencies]
-model = ["xgboost==3.1.1", "scikit-learn==1.6.1", "pyarrow"]
+model = ["xgboost==3.1.1", "scikit-learn==1.6.1", "pyarrow", "pandas"]
 dev = ["fastapi==0.170.1", "httpx", "uvicorn==0.58.0", "pyspark==4.0.1", "delta-spark==4.0.1", "pytest", "ruff"]
 
 [project.scripts]

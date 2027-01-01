@@ -50,7 +50,21 @@ Every MOT test published by the Driver and Vehicle Standards Agency for 2019 to 
 tests, with a second set of files listing each fault. Contains public sector information licensed
 under the Open Government Licence v3.0.
 
-## Pipeline
+## Architecture
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/architecture-dark.png">
+  <img src="docs/architecture-light.png" alt="Published MOT files are copied to Databricks, loaded, cleaned and turned into features with Spark. XGBoost trains on them, is tested on 2025, and is deployed inside a FastAPI app on Databricks Apps. Terraform sets up the storage, jobs and app.">
+</picture>
+
+1. **Copy and load.** The published files are kept unchanged, then loaded into Delta tables with every row counted.
+2. **Clean.** Values get proper types, and only cars and light vans stay.
+3. **Add history.** Each test gets what was known about that car the day before.
+4. **Train.** XGBoost learns from 2024: one model for the overall risk, and one for each of eight kinds of fault.
+5. **Test.** Each version is scored once, on 2025 tests it never trained on.
+6. **Deploy.** The models go out inside the app, so a prediction needs no other service.
+
+These are the steps as they run:
 
 | Step | What it does |
 | --- | --- |

@@ -9,24 +9,22 @@
 <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
-<div class="bench">
-<nav aria-label="Pages"><a href="/">Check a car</a><a href="/models" aria-current="page">Compare models</a></nav>
-<div class="pad"><main class="sheet">
-  <header><h1>Which models fail most?</h1><p>MOT tests from 2024 and 2025</p></header>
-  <form id="form" class="fields models" autocomplete="off">
-    <div class="field"><label for="age">Age</label><select id="age"></select></div>
-    <div class="field"><label for="miles">Miles on the clock</label><select id="miles"></select></div>
-    <div class="field wide"><label for="find">Find models</label><input id="find" type="search" placeholder="Corsa, Fiesta, Golf"></div>
+<main class="models">
+  <div class="top"><h1>MOT Failure Predictor</h1><a href="/">Check a car</a></div>
+  <h2>Which models fail most?</h2>
+  <form id="form" class="fields" autocomplete="off">
+    <label class="field">Age<select id="age"></select></label>
+    <label class="field">Miles on the clock<select id="miles"></select></label>
+    <label class="field">Find models<input id="find" type="search" placeholder="Corsa, Fiesta, Golf"></label>
   </form>
   <p id="lead" role="status"></p>
-  <p class="error" id="error" role="alert" hidden></p>
+  <p id="error" role="alert" hidden></p>
   <div class="scroll" id="results" tabindex="0" role="region" aria-label="Fail rates by model" hidden><table>
     <thead><tr id="head"></tr></thead><tbody id="rows"></tbody>
   </table></div>
-  <p class="note">The columns from Brakes to Visibility show what the failed cars failed on. One car can fail on several things, so a row can add up to more than 100%. A model needs at least 500 tests at this age and mileage to be listed. How owners drive and look after their cars plays a part too.</p>
-  <footer>Contains public sector information licensed under the Open Government Licence v3.0. Source: Driver and Vehicle Standards Agency.</footer>
-</main></div>
-</div>
+  <p class="note">MOT tests from 2024 and 2025. The columns from Brakes to Visibility show what the failed cars failed on. One car can fail on several things, so a row can add up to more than 100%. A model needs at least 500 tests at this age and mileage to be listed. How owners drive and look after their cars plays a part too.</p>
+  <p class="note">Contains public sector information licensed under the Open Government Licence v3.0. Source: Driver and Vehicle Standards Agency.</p>
+</main>
 <script type="module" src="/static/models.js"></script>
 </body>
 </html>

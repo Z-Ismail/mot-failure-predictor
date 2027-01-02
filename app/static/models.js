@@ -38,7 +38,7 @@ function draw() {
       el("td", { className: "rate", title: `${m.tests.toLocaleString("en-GB")} tests` }, el("div", { className: "bar" }, bar, line, el("b", { textContent: percent(m.rate) }))),
       ...m.faults.map((share) => {
         const cell = el("td", { textContent: percent(share) });
-        cell.style.background = `rgb(210 42 12 / ${(0.5 * share / most).toFixed(2)})`;
+        cell.style.background = `rgb(240 68 31 / ${(0.55 * share / most).toFixed(2)})`;
         return cell;
       }));
   }));

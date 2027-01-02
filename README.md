@@ -7,7 +7,10 @@ Two cars of the same make, model and age can have very different chances of pass
 that, so this model adds each car's own MOT history. There are two hard parts: linking hundreds of
 millions of tests car by car, and making sure the model only sees what was known before each test.
 
-![The app, drawn as a garage job sheet: an 11-year-old Corsa with a 49% chance of failing, most likely on its lights](docs/app.png)
+![The app, drawn as a car's dial: the needle shows an 11-year-old Corsa with a 46% chance of failing, and warning lights are on for its suspension, lights and visibility](docs/app.png)
+
+The needle is the chance of failing. Drag the mileage and it moves. A warning light comes on for each
+part with at least a 10% chance of failing.
 
 ## Results
 
@@ -110,7 +113,7 @@ model means deploying the app again.
 
 **A small web page over Streamlit.** The first version of the app was quick to build in Streamlit,
 but every page looks like a Streamlit page. Now FastAPI answers from the model and two plain HTML
-pages draw the result. The cost is more code: about 470 lines of HTML, CSS and JavaScript.
+pages draw the result. The cost is more code: about 540 lines of HTML, CSS and JavaScript.
 
 ## What went wrong, and the fix
 
